@@ -1,0 +1,72 @@
+{
+ "congestion_burst": [
+  [
+   "source_generated_packets",
+   -0.622
+  ],
+  [
+   "source_transmitted_packets",
+   -0.62
+  ],
+  [
+   "generated_packets",
+   -0.62
+  ]
+ ],
+ "interference": [
+  [
+   "radio_rx_airtime_s",
+   0.267
+  ],
+  [
+   "energy_rx_j",
+   0.267
+  ],
+  [
+   "pdr",
+   0.239
+  ]
+ ],
+ "link_degradation": [
+  [
+   "rssi_dbm",
+   0.281
+  ],
+  [
+   "snr_db",
+   0.28
+  ],
+  [
+   "soc",
+   -0.102
+  ]
+ ],
+ "node_failure": [
+  [
+   "sink_reachable_flag",
+   0.502
+  ],
+  [
+   "route_valid",
+   0.502
+  ],
+  [
+   "link_present",
+   0.502
+  ]
+ ],
+ "battery_drain": [
+  [
+   "energy_sleep_j",
+   0.355
+  ],
+  [
+   "radio_awake_s",
+   -0.355
+  ],
+  [
+   "radio_sleep_s",
+   0.355
+  ]
+ ]
+}

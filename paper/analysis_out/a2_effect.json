@@ -1,0 +1,147 @@
+{
+ "congestion_burst": {
+  "n": 121827,
+  "top": [
+   [
+    "rank",
+    0.457
+   ],
+   [
+    "pdr",
+    -0.187
+   ],
+   [
+    "energy_sleep_j",
+    -0.186
+   ],
+   [
+    "radio_rx_airtime_s",
+    0.169
+   ],
+   [
+    "energy_rx_j",
+    0.169
+   ],
+   [
+    "degradation_flag",
+    0.165
+   ]
+  ]
+ },
+ "interference": {
+  "n": 30008,
+  "top": [
+   [
+    "rank",
+    0.471
+   ],
+   [
+    "hop_count_to_sink",
+    0.34
+   ],
+   [
+    "radio_rx_airtime_s",
+    -0.305
+   ],
+   [
+    "energy_rx_j",
+    -0.305
+   ],
+   [
+    "rssi_dbm",
+    -0.262
+   ],
+   [
+    "snr_db",
+    -0.204
+   ]
+  ]
+ },
+ "link_degradation": {
+  "n": 19189,
+  "top": [
+   [
+    "rssi_dbm",
+    -1.077
+   ],
+   [
+    "snr_db",
+    -1.024
+   ],
+   [
+    "energy_sleep_j",
+    -0.181
+   ],
+   [
+    "radio_sleep_s",
+    0.136
+   ],
+   [
+    "energy_harvested_j",
+    0.061
+   ],
+   [
+    "radio_awake_s",
+    -0.026
+   ]
+  ]
+ },
+ "node_failure": {
+  "n": 8021,
+  "top": [
+   [
+    "parent_change_flag",
+    0.662
+   ],
+   [
+    "rssi_dbm",
+    -0.321
+   ],
+   [
+    "snr_db",
+    -0.265
+   ],
+   [
+    "energy_sleep_j",
+    -0.207
+   ],
+   [
+    "radio_sleep_s",
+    0.111
+   ],
+   [
+    "rank",
+    0.072
+   ]
+  ]
+ },
+ "battery_drain": {
+  "n": 175806,
+  "top": [
+   [
+    "energy_sleep_j",
+    -0.217
+   ],
+   [
+    "radio_sleep_s",
+    0.099
+   ],
+   [
+    "rssi_dbm",
+    -0.064
+   ],
+   [
+    "energy_harvested_j",
+    0.021
+   ],
+   [
+    "mac_retry_count",
+    -0.02
+   ],
+   [
+    "hop_count_to_sink",
+    -0.019
+   ]
+  ]
+ }
+}

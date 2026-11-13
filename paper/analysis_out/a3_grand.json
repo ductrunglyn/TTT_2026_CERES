@@ -1,0 +1,107 @@
+{
+ "congestion_burst": {
+  "n": 33333,
+  "top": [
+   [
+    "rank",
+    0.522
+   ],
+   [
+    "radio_rx_airtime_s",
+    0.171
+   ],
+   [
+    "energy_rx_j",
+    0.171
+   ],
+   [
+    "pdr",
+    -0.154
+   ]
+  ]
+ },
+ "interference": {
+  "n": 7899,
+  "top": [
+   [
+    "rssi_dbm",
+    0.174
+   ],
+   [
+    "snr_db",
+    0.174
+   ],
+   [
+    "energy_rx_j",
+    -0.162
+   ],
+   [
+    "radio_rx_airtime_s",
+    -0.162
+   ]
+  ]
+ },
+ "link_degradation": {
+  "n": 6449,
+  "top": [
+   [
+    "energy_harvested_j",
+    0.108
+   ],
+   [
+    "snr_db",
+    -0.073
+   ],
+   [
+    "rssi_dbm",
+    -0.07
+   ],
+   [
+    "radio_rx_airtime_s",
+    0.069
+   ]
+  ]
+ },
+ "node_failure": {
+  "n": 2399,
+  "top": [
+   [
+    "parent_change_flag",
+    0.223
+   ],
+   [
+    "rank",
+    -0.093
+   ],
+   [
+    "hop_count_to_sink",
+    0.092
+   ],
+   [
+    "soc",
+    0.083
+   ]
+  ]
+ },
+ "battery_drain": {
+  "n": 59360,
+  "top": [
+   [
+    "energy_harvested_j",
+    0.06
+   ],
+   [
+    "rank",
+    0.05
+   ],
+   [
+    "energy_sleep_j",
+    -0.049
+   ],
+   [
+    "hop_count_to_sink",
+    0.021
+   ]
+  ]
+ }
+}
