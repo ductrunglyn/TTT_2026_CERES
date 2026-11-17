@@ -114,7 +114,7 @@ tools/reproduce_paper.sh                                     # khoảng 3–4 gi
 python summary.py --main reg_r1_wd --suffix _r1 --out SUMMARY_CERES_r1.md   # chỉ dựng bảng từ điểm đã có
 ```
 
-Kết quả ghi vào `results/SUMMARY_CERES_r1.md`; hình và bảng LaTeX của bài ghi vào `paper/`.
+Kết quả ghi vào `results/SUMMARY_CERES_r1.md`.
 
 ## Trích dẫn
 

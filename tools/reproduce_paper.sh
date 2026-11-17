@@ -7,7 +7,7 @@
 #   tools/reproduce_paper.sh grid r1 report  # selected stages
 #   PY=/path/to/python tools/reproduce_paper.sh ...
 #
-# Stages: data grid single r1 tn2 predict report stream bench paper
+# Stages: data grid single r1 tn2 predict report stream bench   (+ paper: analyses/figures, only if paper/ exists)
 set -u
 cd "$(dirname "$0")/.." || exit 1
 PY="${PY:-python}"
@@ -17,6 +17,7 @@ mkdir -p "$L"
 log() { echo "$(date '+%F %T') $*"; }
 STAGES=("$@")
 [ ${#STAGES[@]} -eq 0 ] && STAGES=(data grid single r1 tn2 predict report stream bench paper)
+[ -d paper ] || STAGES=("${STAGES[@]/paper}")   # paper/ is not part of the public repository
 want() { local s; for s in "${STAGES[@]}"; do [ "$s" = "$1" ] && return 0; done; return 1; }
 
 predict_both() {   # predict val + test for the given runs (deep models with model.pt)

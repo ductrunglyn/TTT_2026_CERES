@@ -117,7 +117,7 @@ tools/reproduce_paper.sh                                     # about 3–4 h on 
 python summary.py --main reg_r1_wd --suffix _r1 --out SUMMARY_CERES_r1.md   # tables only, from existing scores
 ```
 
-Results are written to `results/SUMMARY_CERES_r1.md`; figures and LaTeX tables of the paper to `paper/`.
+Results are written to `results/SUMMARY_CERES_r1.md`.
 
 ## Citation
 

@@ -16,3 +16,6 @@ __pycache__/
 .pytest_cache/
 # Ghi chú cục bộ về thư mục bài báo (đường dẫn máy cá nhân), không phát hành
 docs/fig/MA_NGUON_HINH.md
+# Tài liệu và mã sinh hình/bảng của bài: giữ ở máy, không đưa lên GitHub
+docs/
+paper/
