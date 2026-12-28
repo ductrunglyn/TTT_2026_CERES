@@ -11,8 +11,6 @@ W() { echo "residual_channels=$1 dilation_channels=$1 skip_channels=$2 end_chann
 rm -f results/TN2_DONE
 {
   printf 'tn2_gwnet_l\ttrain.py\t--model gwnet --reg r1_wd --arch %s\n' "$(W 73 292)"
-  printf 'tn2_gwnet_s\ttrain.py\t--model gwnet --reg r1_wd --arch %s\n' "$(W 37 148)"
-  printf 'tn2_ceres_s\ttrain.py\t--model ceres --reg r1_wd --arch %s\n' "$(W 32 128)"
 } > "$L/tn2_a.txt"
 {
   printf 'tn2_static\ttrain.py\t--model ceres --reg r1_wd --routing-mode static\n'

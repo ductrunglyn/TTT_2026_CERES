@@ -8,6 +8,10 @@ ActionFormer NHÌN CẢ TƯƠNG LAI trong khúc ⇒ báo cáo như cận trên n
 
     python baselines/actionformer.py --name base_actionformer
     python baselines/actionformer.py --name base_actionformer --predict-test
+    python baselines/actionformer.py --name af_d256 --set model.embd_dim=256 model.fpn_dim=256 model.head_dim=256
+
+Phản biện M14 (tinh chỉnh lại): --set nhóm.khoá=giá_trị ghi đè MODEL_CFG (model.), TRAIN_CFG (train.) hoặc OPT (opt.);
+--seed đổi seed. Cấu hình lưu trong config.json; --predict-test dựng lại đúng cấu hình đã lưu.
 """
 from __future__ import annotations
 
@@ -43,9 +47,19 @@ OPT = dict(lr=1e-4, weight_decay=0.05, epochs=30, warmup_epochs=5, batch=8, iter
 TRUNC_THRESH = 0.5
 
 
-def build(in_dim: int):
-    return make_meta_arch("LocPointTransformer", input_dim=in_dim, train_cfg=TRAIN_CFG, test_cfg=TEST_CFG,
-                          **MODEL_CFG)
+def build(in_dim: int, model_cfg: dict | None = None, train_cfg: dict | None = None):
+    return make_meta_arch("LocPointTransformer", input_dim=in_dim, train_cfg=train_cfg or TRAIN_CFG, test_cfg=TEST_CFG,
+                          **(model_cfg or MODEL_CFG))
+
+
+def apply_sets(sets: list[str]) -> tuple[dict, dict, dict]:
+    groups = dict(model=dict(MODEL_CFG), train=dict(TRAIN_CFG), opt=dict(OPT))
+    for kv in sets:
+        key, v = kv.split("=")
+        g, k = key.split(".")
+        assert k in groups[g], key
+        groups[g][k] = type(groups[g][k])(float(v) if isinstance(groups[g][k], float) else v)
+    return groups["model"], groups["train"], groups["opt"]
 
 
 class Videos:
@@ -86,31 +100,36 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--name", default="base_actionformer")
     ap.add_argument("--predict-test", action="store_true")
+    ap.add_argument("--set", nargs="*", default=[])
+    ap.add_argument("--seed", type=int, default=C.SEED)
     args = ap.parse_args()
     out = C.RESULTS_DIR / args.name
     out.mkdir(parents=True, exist_ok=True)
     dev = "cuda"
-    torch.manual_seed(C.SEED)
+    torch.manual_seed(args.seed)
     in_dim = sum(len(v) for v in C.VIEWS.values()) + len(C.ENV)
-    model = build(in_dim).to(dev)
-
     if args.predict_test:
         cfg = json.loads((out / "config.json").read_text())
+        mc = {**MODEL_CFG, **{k: v for k, v in cfg["model_cfg"].items() if k != "regression_range"}}
+        model = build(in_dim, mc, {**TRAIN_CFG, **cfg["train_cfg"]}).to(dev)
         data = WindowData("B", C.LOOKBACK, 1, "cpu", Normalizer(cfg["norm_net"]), Normalizer(cfg["norm_env"]))
         model.load_state_dict(torch.load(out / "model.pt"))
         predict(model, Videos(data, "B"), data.runs("test")).to_parquet(out / "pred_test.parquet")
         return
 
+    model_cfg, train_cfg, OPT_ = apply_sets(args.set)
+    model = build(in_dim, model_cfg, train_cfg).to(dev)
     data = WindowData("A", C.LOOKBACK, 1, "cpu")
     vids = Videos(data, "A")
     train_runs = [(s, e) for s, e in data.runs("train") if e - s >= MAX_SEQ]
     val_runs = data.runs("val")
+    OPT = OPT_
     opt = torch.optim.AdamW(model.parameters(), lr=OPT["lr"], weight_decay=OPT["weight_decay"])
     total = OPT["epochs"] * OPT["iters_per_epoch"]
     warm = OPT["warmup_epochs"] * OPT["iters_per_epoch"]
     sched = torch.optim.lr_scheduler.LambdaLR(
         opt, lambda i: (i + 1) / warm if i < warm else 0.5 * (1 + math.cos(math.pi * (i - warm) / (total - warm))))
-    rng = np.random.default_rng(C.SEED)
+    rng = np.random.default_rng(args.seed)
     lens = np.array([e - s - MAX_SEQ + 1 for s, e in train_runs], float)
     best, hist = np.inf, []
     for ep in range(OPT["epochs"]):
@@ -125,7 +144,7 @@ def main() -> None:
             losses = model(batch)
             opt.zero_grad(set_to_none=True)
             losses["final_loss"].backward()
-            torch.nn.utils.clip_grad_norm_(model.parameters(), TRAIN_CFG["clip_grad_l2norm"])
+            torch.nn.utils.clip_grad_norm_(model.parameters(), train_cfg["clip_grad_l2norm"])
             opt.step()
             sched.step()
             run.append(float(losses["final_loss"]))
@@ -144,8 +163,9 @@ def main() -> None:
             torch.save(model.state_dict(), out / "model.pt")
     model.load_state_dict(torch.load(out / "model.pt"))
     predict(model, vids, val_runs).to_parquet(out / "pred_val.parquet")
-    (out / "config.json").write_text(json.dumps(dict(model="actionformer", model_cfg=MODEL_CFG, train_cfg=TRAIN_CFG,
-                                                     test_cfg=TEST_CFG, opt=OPT, norm_net=data.norm_net.stats,
+    (out / "config.json").write_text(json.dumps(dict(model="actionformer", model_cfg=model_cfg, train_cfg=train_cfg,
+                                                     test_cfg=TEST_CFG, opt=OPT, sets=args.set, seed=args.seed,
+                                                     norm_net=data.norm_net.stats,
                                                      norm_env=data.norm_env.stats), indent=1, default=str))
     (out / "best.json").write_text(json.dumps(min(hist, key=lambda r: r["val_loss"])))
 

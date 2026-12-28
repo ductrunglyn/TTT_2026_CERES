@@ -1,7 +1,9 @@
 # Large or generated files: published on Google Drive, not in git (see README)
 results/
+results_*/
 checkpoints/
 cache/
+cache_*/
 release/
 *.pt
 *.pkl
@@ -19,3 +21,8 @@ docs/fig/MA_NGUON_HINH.md
 # Tài liệu và mã sinh hình/bảng của bài: giữ ở máy, không đưa lên GitHub
 docs/
 paper/
+tools/review/
+tools/paper_tables.py
+tools/summary_5seed.py
+tools/finalize_seeds.sh
+tools/b2/tong_hop_b2_b3.py

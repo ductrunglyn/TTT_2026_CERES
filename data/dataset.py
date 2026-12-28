@@ -54,28 +54,69 @@ class Normalizer:
         self.stats = stats
 
     @classmethod
-    def fit(cls, x: np.ndarray, rows: np.ndarray, sample: int = 400_000) -> "Normalizer":
+    def fit(cls, x: np.ndarray, rows: np.ndarray, sample: int = 400_000, variant: str = "default") -> "Normalizer":
+        """variant (phản biện m6): default = log1p cột đuôi dài + cắt ±10; nolog = bỏ log1p; noclip = bỏ cắt;
+        nolog_noclip = bỏ cả hai. Biến thể ghi vào stats nên lúc dự đoán tự áp đúng."""
         rng = np.random.default_rng(C.SEED)
         idx = np.sort(rng.choice(rows, size=min(sample, len(rows)), replace=False))
         v = np.asarray(x[idx], dtype=np.float64).reshape(-1, x.shape[-1])
         log = (np.nanmin(v, 0) >= 0) & (np.nanmax(v, 0) > 50)
+        if "nolog" in variant:
+            log = np.zeros_like(log)
         v = np.where(log, np.log1p(np.clip(v, 0, None)), v)
         mu, sd = np.nanmean(v, 0), np.nanstd(v, 0)
         sd = np.where(~np.isfinite(sd) | (sd < 1e-6), 1.0, sd)
-        return cls(dict(log=log.tolist(), mean=np.nan_to_num(mu).tolist(), std=sd.tolist()))
+        st = dict(log=log.tolist(), mean=np.nan_to_num(mu).tolist(), std=sd.tolist())
+        if "noclip" in variant:
+            st["clip"] = None
+        return cls(st)
 
     def __call__(self, x: np.ndarray) -> np.ndarray:
         log, mu, sd = (np.asarray(self.stats[k]) for k in ("log", "mean", "std"))
         x = np.where(log, np.log1p(np.clip(x, 0, None)), x)
         x = (x - mu) / sd
-        return np.clip(np.nan_to_num(x, nan=0.0), -10, 10).astype(np.float32)
+        clip = self.stats.get("clip", 10.0)
+        if clip is not None:                                            # mặc định: y hệt bản cũ
+            return np.clip(np.nan_to_num(x, nan=0.0), -clip, clip).astype(np.float32)
+        return np.nan_to_num(x, nan=0.0, posinf=0.0, neginf=0.0).astype(np.float32)
+
+
+ENV_PHYS = [C.ENV.index(c) for c in ("air_temperature", "air_humidity", "soil_temperature", "soil_humidity", "ph", "ec",
+                                     "light", "missing_flag")]               # 7 biến vật lý + cờ thiếu của chúng
+ENV_TIME = [C.ENV.index(c) for c in ("hour_sin", "hour_cos")]
+STEPS_PER_DAY = 288
+
+
+def env_view(x: np.ndarray, mode: str, block: str) -> np.ndarray:
+    """Đối chứng đầu vào môi trường (đã chuẩn hoá, 0 = trung bình train):
+      all       = nguyên bản
+      time_only = chỉ giờ trong ngày (7 biến vật lý + cờ thiếu đặt về 0)
+      phys_only = chỉ 7 biến vật lý + cờ thiếu (giờ trong ngày đặt về 0)
+      shuffled  = 7 biến vật lý + cờ thiếu của mỗi nút bị dời vòng một số NGÀY nguyên ngẫu nhiên (30–120 ngày, cố định
+                  theo khối, không theo seed huấn luyện): giữ phân bố và nhịp ngày đêm, phá khớp thời gian với mạng."""
+    if mode == "all":
+        return x
+    x = np.array(x, dtype=np.float32, copy=True)
+    if mode == "time_only":
+        x[..., ENV_PHYS] = 0.0
+    elif mode == "phys_only":
+        x[..., ENV_TIME] = 0.0
+    elif mode == "shuffled":
+        rng = np.random.default_rng(1000 + "AB".index(block))
+        days = rng.integers(30, 121, size=x.shape[1])
+        for n, k in enumerate(days):
+            x[:, n, ENV_PHYS] = np.roll(x[:, n, ENV_PHYS], int(k) * STEPS_PER_DAY, axis=0)
+    else:
+        raise ValueError(mode)
+    return x
 
 
 class WindowData:
     """Toàn bộ một khối trên thiết bị (GPU), cắt cửa sổ bằng chỉ số — 40 nút nhỏ nên không cần DataLoader."""
 
     def __init__(self, block: str, context: int, out_steps: int, device: str,
-                 norm_net: Normalizer | None = None, norm_env: Normalizer | None = None):
+                 norm_net: Normalizer | None = None, norm_env: Normalizer | None = None, env_input: str = "all",
+                 drop_channels: tuple = (), norm_variant: str = "default"):
         assert context <= C.LOOKBACK, f"đầu vào {context} bước vượt LOOKBACK {C.LOOKBACK}"
         raw = load_block(block)
         self.block, self.context, self.out_steps = block, context, out_steps
@@ -83,11 +124,15 @@ class WindowData:
         self.code = split_codes(block, self.T)
         if norm_net is None:                                    # chỉ fit trên khối A, bước train
             rows = np.flatnonzero(self.code == TRAIN)
-            norm_net, norm_env = Normalizer.fit(raw["x_net"], rows), Normalizer.fit(raw["x_env"], rows)
+            norm_net = Normalizer.fit(raw["x_net"], rows, variant=norm_variant)
+            norm_env = Normalizer.fit(raw["x_env"], rows, variant=norm_variant)
         self.norm_net, self.norm_env = norm_net, norm_env
         t = lambda a, dt: torch.as_tensor(np.array(a), dtype=dt, device=device)      # chép khỏi mmap chỉ đọc
         self.x_net = t(norm_net(raw["x_net"]), torch.float32)          # (T, N, F)
-        self.x_env = t(norm_env(raw["x_env"]), torch.float32)          # (T, N, E)
+        if drop_channels:                                               # phản biện M11: bỏ kênh = đặt về trung bình train
+            cols = list(raw["meta"]["net_columns"])
+            self.x_net[..., [cols.index(c) for c in drop_channels]] = 0.0
+        self.x_env = t(env_view(norm_env(raw["x_env"]), env_input, block), torch.float32)   # (T, N, E)
         self.parent = t(raw["parent"], torch.long)                       # (T, N)
         self.y = t(raw["y"], torch.long)
         self.t_rem = t(raw["t_rem"], torch.long)

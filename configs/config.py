@@ -1,4 +1,4 @@
-"""Cấu hình duy nhất của CERES (Data_v2). Định nghĩa bài toán: docs/BAI_TOAN.md; kiến trúc: docs/KIEN_TRUC.md."""
+"""Cấu hình duy nhất của CERES (Data_v2). Định nghĩa bài toán: ../Paper_CERES_APIN/tai_lieu/1_nen_tang/BAI_TOAN.md; kiến trúc: …/KIEN_TRUC.md."""
 from __future__ import annotations
 
 import os
@@ -7,8 +7,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 # Thư mục dữ liệu gốc (hai thư mục block_2023_2024/ và block_2025/). Đặt biến môi trường CERES_DATA_DIR để đổi.
 DATA_DIR = Path(os.environ.get("CERES_DATA_DIR", ROOT.parent / "Data_v2" / "data"))
-CACHE_DIR = ROOT / "cache"
-RESULTS_DIR = ROOT / "results"
+# Đánh giá trên một khối B khác (vd. B2 = lịch sự cố độc lập) mà không đè kết quả gốc: đặt cả ba biến
+#   CERES_BLOCK_B=block_2025_B2 CERES_CACHE_DIR=cache_B2moi CERES_RESULTS_DIR=results_B2moi   (xem ../Paper_CERES_APIN/tai_lieu/4_thuc_nghiem_12-2026/; B3: cache_B3, results_B3)
+CACHE_DIR = Path(os.environ.get("CERES_CACHE_DIR", ROOT / "cache"))
+RESULTS_DIR = Path(os.environ.get("CERES_RESULTS_DIR", ROOT / "results"))
+if not CACHE_DIR.is_absolute():
+    CACHE_DIR = ROOT / CACHE_DIR
+if not RESULTS_DIR.is_absolute():
+    RESULTS_DIR = ROOT / RESULTS_DIR
 
 
 def node_metadata_path(block: str) -> Path:
@@ -16,7 +22,10 @@ def node_metadata_path(block: str) -> Path:
     p = CACHE_DIR / block / "node_metadata.csv"
     return p if p.exists() else DATA_DIR / BLOCKS[block] / "node_metadata.csv"
 
-BLOCKS = {"A": "block_2023_2024", "B": "block_2025"}       # A = train/val, B = thích nghi (CL) + test
+BLOCKS = {"A": "block_2023_2024", "B": os.environ.get("CERES_BLOCK_B", "block_2025")}  # A = train/val, B = thích nghi (CL) + test
+if BLOCKS["B"] != "block_2025" and (CACHE_DIR == ROOT / "cache" or RESULTS_DIR == ROOT / "results"):
+    raise RuntimeError("CERES_BLOCK_B khác block_2025 thì phải đặt cả CERES_CACHE_DIR và CERES_RESULTS_DIR riêng "
+                       "(tránh ghi đè cache/ và results/ của khối B gốc)")
 SEED = 42
 N_NODES = 40                                               # nút cảm biến 1..40; sink (0) không là nút đồ thị
 
@@ -27,7 +36,7 @@ CAUSES = CLASSES[1:]                                       # 5 nguyên nhân, ch
 IGNORE = -1                                                # nút–bước bị che (cạn pin / hiệu ứng vắng mặt)
 
 # ---------------------------------------------------------------- đầu vào: 4 view mạng + môi trường
-# Cột bị loại và lý do: docs/BAI_TOAN.md §3.2. Ba cột trùng lặp cũng bỏ: packet_loss_rate (= 1 − pdr),
+# Cột bị loại và lý do: BAI_TOAN.md §3.2 (Paper_CERES_APIN/tai_lieu/1_nen_tang). Ba cột trùng lặp cũng bỏ: packet_loss_rate (= 1 − pdr),
 # dropped_packets (≡ dropped_transmissions), residual_energy_j (= soc × dung lượng).
 VIEWS = {
     "routing": ("route_valid", "sink_reachable_flag", "hop_count_to_sink", "parent_change_flag", "rank"),
@@ -87,8 +96,9 @@ TRAIN = dict(
     feat_drop=0.0,             # chống quá khớp: dropout trên đặc trưng đầu vào (chỉ khi train)
 )
 
-# Lưới chống quá khớp cho CERES (chọn theo loss val nhỏ nhất); cấu hình thắng dùng cho ablation, continual learning
-# và làm công thức huấn luyện chung cho mọi baseline học sâu.
+# Lưới chống quá khớp cho CERES: cấu hình chọn theo macro-F1 val A (r1_wd = mô hình chính); val loss chỉ dùng để giữ
+# trọng số epoch tốt nhất khi huấn luyện. Cấu hình chọn dùng cho ablation, continual learning và làm công thức huấn
+# luyện chung cho mọi baseline học sâu.
 REG_GRID = {
     "r0_base": dict(),
     "r1_wd": dict(weight_decay=1e-2),

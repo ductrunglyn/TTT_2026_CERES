@@ -20,7 +20,7 @@ from models.ceres import perturb_inputs
 from models.losses import ceres_loss, class_weights
 from train import split_reg
 
-WINDOW_MODELS = ("timesnet", "itransformer")
+WINDOW_MODELS = ("timesnet", "itransformer", "padcl")
 POS_PER_BATCH = 32                       # bước thời gian mỗi batch huấn luyện (× 40 nút = 1.280 mẫu)
 PRED_CHUNK = 64                          # bước thời gian mỗi batch suy luận (cố định — TimesNet phụ thuộc batch)
 
@@ -28,7 +28,11 @@ PRED_CHUNK = 64                          # bước thời gian mỗi batch suy l
 def build_window(name: str, train_cfg: dict) -> torch.nn.Module:
     from models.baselines.tslib import ITransformer, TimesNet
     in_dim = sum(len(v) for v in C.VIEWS.values()) + len(C.ENV)
-    m = TimesNet(in_dim) if name == "timesnet" else ITransformer(in_dim)
+    if name == "padcl":
+        from models.baselines.padcl import PADCL
+        m = PADCL(in_dim)
+    else:
+        m = TimesNet(in_dim) if name == "timesnet" else ITransformer(in_dim)
     m.input_noise, m.feat_drop = train_cfg.get("input_noise", 0.0), train_cfg.get("feat_drop", 0.0)
     m.receptive_field = C.LOOKBACK
     return m
@@ -74,10 +78,11 @@ def main() -> None:
     ap.add_argument("--reg", choices=list(C.REG_GRID), default="r0_base")
     ap.add_argument("--epochs", type=int, default=C.TRAIN["epochs"])
     ap.add_argument("--smoke", action="store_true")
+    ap.add_argument("--seed", type=int, default=C.SEED, help="seed huấn luyện (khởi tạo + lấy mẫu)")
     args = ap.parse_args()
 
-    torch.manual_seed(C.SEED)
-    np.random.seed(C.SEED)
+    torch.manual_seed(args.seed)
+    np.random.seed(args.seed)
     dev = "cuda"
     out_dir = C.RESULTS_DIR / args.name
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -92,14 +97,14 @@ def main() -> None:
     train_pos = data.window_starts("train")
     cls_w = class_weights(data.y.cpu().numpy()[data.code == TRAIN]).to(dev)
     n_par = sum(p.numel() for p in model.parameters())
-    info = dict(model=args.model, reg=args.reg, flags={}, lambda_surv=T["lambda_surv"], lambda_state=1.0,
+    info = dict(model=args.model, reg=args.reg, seed=args.seed, flags={}, lambda_surv=T["lambda_surv"], lambda_state=1.0,
                 receptive_field=C.LOOKBACK, n_params=n_par, class_weights=cls_w.tolist(), train_cfg=T,
                 pos_per_batch=POS_PER_BATCH, val_select_stride=4, smoke=args.smoke,
                 norm_net=data.norm_net.stats, norm_env=data.norm_env.stats)
     (out_dir / "config.json").write_text(json.dumps(info, ensure_ascii=False, indent=1))
     print(f"[{args.name}] {args.model} · tham số {n_par:,} · vị trí train {len(train_pos):,}", flush=True)
 
-    rng = np.random.default_rng(C.SEED)
+    rng = np.random.default_rng(args.seed)
     best, bad, hist = float("inf"), 0, []
     for ep in range(epochs):
         model.train()

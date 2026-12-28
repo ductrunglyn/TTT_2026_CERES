@@ -42,12 +42,13 @@ def scaled_laplacian(block: str = "A") -> np.ndarray:
     return (2 * lap / lam - np.eye(len(a))).astype(np.float32)
 
 
-def static_parent() -> np.ndarray:
+def static_parent(block: str = "A") -> np.ndarray:
     """Cây tĩnh cho đối chứng TN2: nút cha thường gặp nhất của mỗi nút trên các bước TRAIN của khối A
-    (0 = sink; bỏ qua bước không có tuyến). Trả (N,) theo quy ước của `parent`."""
-    from data.dataset import TRAIN, split_codes
-    par = np.load(C.CACHE_DIR / "A" / "parent.npy")
-    par = par[split_codes("A", len(par)) == TRAIN]
+    (0 = sink; bỏ qua bước không có tuyến). Trả (N,) theo quy ước của `parent`.
+    block="B": dùng phần ADAPT (20 % đầu khối B, trước test) — cho khối B có topo khác A (xem predict.py)."""
+    from data.dataset import ADAPT, TRAIN, split_codes
+    par = np.load(C.CACHE_DIR / block / "parent.npy")
+    par = par[split_codes(block, len(par)) == (TRAIN if block == "A" else ADAPT)]
     out = np.empty(par.shape[1], np.int64)
     for n in range(par.shape[1]):
         v = par[:, n][par[:, n] >= 0]
@@ -65,6 +66,19 @@ def undirected_supports(parent: torch.Tensor, weight: torch.Tensor) -> torch.Ten
     a = a[..., :N]
     sym = a + a.transpose(-1, -2)
     return sym / (sym.sum(-2, keepdim=True) + 1.0)
+
+
+def undirected_supports2(parent: torch.Tensor, weight: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    """Đối chứng vô hướng có HAI kênh độc lập (nhận xét 6c): cùng cây đối xứng, cùng trọng số cạnh, hai phép chuẩn
+    hoá khác nhau — chia theo tổng trọng số của nút NHẬN (như `undirected_supports`) và theo tổng trọng số của nút
+    GỬI. Hai ma trận khác nhau (khi bậc các nút khác nhau) nhưng không mang thông tin về hướng con → cha."""
+    B, T, N = parent.shape
+    col = torch.where(parent >= 1, parent - 1, torch.full_like(parent, N))
+    a = torch.zeros(B, T, N, N + 1, device=parent.device, dtype=weight.dtype)
+    a.scatter_(-1, col.unsqueeze(-1), weight.unsqueeze(-1))
+    a = a[..., :N]
+    sym = a + a.transpose(-1, -2)
+    return sym / (sym.sum(-2, keepdim=True) + 1.0), sym / (sym.sum(-1, keepdim=True) + 1.0)
 
 
 def routing_supports(parent: torch.Tensor, weight: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:

@@ -16,8 +16,7 @@ from summary import CLASS_F1, LOWER, METRICS, header, load, paired_table, table
 R = C.RESULTS_DIR
 MAIN = "reg_r1_wd"
 SIZE = [("**CERES** (đầy đủ)", MAIN), ("Graph WaveNet cỡ gốc", "base_gwnet_r1"),
-        ("Graph WaveNet mở rộng ≈ CERES", "tn2_gwnet_l"), ("CERES gọn (32/128 kênh)", "tn2_ceres_s"),
-        ("Graph WaveNet thu hẹp ≈ CERES gọn", "tn2_gwnet_s"),
+        ("Graph WaveNet mở rộng ≈ CERES", "tn2_gwnet_l"),
         ("CERES bỏ support định tuyến, cỡ gốc", "abl_no_routing_r1"),
         ("CERES bỏ support định tuyến, mở rộng ≈ CERES", "tn2_norouting_wide")]
 GRAPH = [("**CERES** — cây động có hướng, ω học", MAIN), ("cây tĩnh có hướng (cha thường gặp nhất)", "tn2_static"),

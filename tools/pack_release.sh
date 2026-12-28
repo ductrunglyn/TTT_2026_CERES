@@ -22,7 +22,7 @@ RUNS=(reg_r0_base reg_r1_wd reg_r2_drop reg_r3_noise reg_r4_small reg_r5_all
       base_hgb base_deephit base_gdn base_actionformer base_km
       abl_no_routing_r1 abl_no_env_r1 abl_concat_r1 abl_state_only_r1 abl_surv_only_r1
       cl_finetune_r1 cl_ewc_10_r1 cl_ewc_100_r1 cl_ewc_1000_r1 cl_ewc_10000_r1 cl_replay_r1
-      tn2_gwnet_l tn2_gwnet_s tn2_ceres_s tn2_static tn2_undirected tn2_unweighted tn2_norouting_wide)
+      tn2_gwnet_l tn2_static tn2_undirected tn2_unweighted tn2_norouting_wide)
 
 for w in "${WHAT[@]}"; do
   case $w in

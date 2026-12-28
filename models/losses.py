@@ -76,6 +76,8 @@ def ceres_loss(out: dict, batch: dict, cls_w: torch.Tensor, lambda_surv: float,
                       + (0.15 * tmse(s) if "stages" in out else 0.0) for s in stages)
     else:
         l_state = zero
+    for w_aux, s in out.get("aux_states", []):                                 # CE phụ (HiFiNet, chỉ khi huấn luyện)
+        l_state = l_state + w_aux * F.cross_entropy(s.flatten(0, 2).float(), yf, weight=cls_w, ignore_index=C.IGNORE)
     anom = y > 0
     if out.get("hazard") is not None and lambda_surv > 0 and anom.any():
         cause = y[anom] - 1                                                    # 0..4
